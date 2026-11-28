@@ -11,3 +11,8 @@
 /app/release
 *.jks
 *.keystore
+
+# Firma de la app: nunca se sube
+keystore.properties
+*.jks
+*.keystore

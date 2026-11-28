@@ -60,6 +60,36 @@ Desde la terminal:
 
 El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
 
+## APK firmado para instalar en celulares (sin Play Store)
+
+La versión release se firma con tu llave y se optimiza con R8 (reglas en `app/proguard-rules.pro`).
+
+1. **Llave de firma:** guárdala fuera del proyecto (por ejemplo `Documentos\SIDII-firma\sidii-upload.jks`) y haz una copia de respaldo; sin ella no podrás publicar actualizaciones.
+2. **`keystore.properties`** en la raíz del proyecto (está en `.gitignore`, nunca se sube):
+
+   ```properties
+   storeFile=C:/ruta/a/sidii-upload.jks
+   storePassword=...
+   keyAlias=sidii
+   keyPassword=...
+   ```
+
+3. **URL del backend:** en `gradle.properties`, pon `sidiiApiRelease=https://TU-SERVICIO.onrender.com/api` (siempre HTTPS).
+4. **Compilar:**
+
+   ```bash
+   ./gradlew assembleRelease
+   ```
+
+   El APK queda en `app/build/outputs/apk/release/app-release.apk`.
+5. **Distribuirlo:** súbelo a *Releases* de GitHub (o compártelo por Drive). En el celular, ábrelo y permite "instalar apps desconocidas" para el navegador o el gestor de archivos.
+
+Para probar la versión release contra un backend local (solo pruebas, nunca para distribuir):
+
+```bash
+./gradlew assembleRelease -PsidiiApiRelease=http://10.0.2.2:8080/api -PsidiiReleasePermiteHttp=true
+```
+
 ## Estructura
 
 ```

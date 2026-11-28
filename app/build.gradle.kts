@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -6,6 +8,12 @@ plugins {
 
 val apiDebug = providers.gradleProperty("sidiiApiDebug").get()
 val apiRelease = providers.gradleProperty("sidiiApiRelease").get()
+// Solo para probar la versión release contra un backend local (http). Nunca para distribuir.
+val releasePermiteHttp = providers.gradleProperty("sidiiReleasePermiteHttp").orNull == "true"
+
+// Llave de firma: se lee de keystore.properties (no se sube a GitHub). Sin ese archivo, release sale sin firmar.
+val archivoFirma = rootProject.file("keystore.properties")
+val firma = Properties().apply { if (archivoFirma.exists()) archivoFirma.inputStream().use { load(it) } }
 
 android {
     namespace = "mx.edu.utpuebla.sidii"
@@ -22,6 +30,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (archivoFirma.exists()) {
+            create("release") {
+                storeFile = file(firma.getProperty("storeFile"))
+                storePassword = firma.getProperty("storePassword")
+                keyAlias = firma.getProperty("keyAlias")
+                keyPassword = firma.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField("String", "API_BASE_URL", "\"$apiDebug\"")
@@ -30,8 +49,10 @@ android {
         }
         release {
             buildConfigField("String", "API_BASE_URL", "\"$apiRelease\"")
-            manifestPlaceholders["networkConfig"] = "@xml/network_security_config"
+            manifestPlaceholders["networkConfig"] = if (releasePermiteHttp) "@xml/network_security_config_debug" else "@xml/network_security_config"
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
