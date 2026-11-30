@@ -26,6 +26,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Comparte los PDF generados (evidencias y reportes) con otras apps -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rutas_archivos" />
+        </provider>
+
         <!-- Botones de acción de las notificaciones de alertas -->
         <receiver
             android:name=".alertas.AccionAlertaReceiver"

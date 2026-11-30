@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carpetas que se pueden compartir con otras apps (PDF de evidencias y reportes) -->
+<paths>
+    <cache-path name="pdf" path="pdf/" />
+</paths>

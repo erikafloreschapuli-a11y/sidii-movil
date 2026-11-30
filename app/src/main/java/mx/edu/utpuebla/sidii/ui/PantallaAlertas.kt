@@ -164,7 +164,7 @@ fun PantallaAlertas(contenedor: Contenedor, alertaResaltada: String?, alCambiarC
             val indice = datos?.indexOfFirst { it.id == alertaResaltada } ?: -1
             if (indice >= 0) lista.animateScrollToItem(indice)
         }
-        LazyColumn(state = lista, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state = lista, modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
             when {
                 datos == null -> item { Text("Cargando alertas…", modifier = Modifier.padding(16.dp)) }
                 datos.isEmpty() -> item { Text(if (todas) "Aún no hay alertas en tu historial." else "No tienes alertas pendientes. 🎉", modifier = Modifier.padding(16.dp)) }

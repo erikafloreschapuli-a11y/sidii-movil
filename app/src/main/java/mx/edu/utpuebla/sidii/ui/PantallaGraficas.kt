@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,18 +28,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
 import mx.edu.utpuebla.sidii.Contenedor
 import mx.edu.utpuebla.sidii.core.Catalogo
+import mx.edu.utpuebla.sidii.core.GeneradorPdf
 import mx.edu.utpuebla.sidii.core.Periodos
 import mx.edu.utpuebla.sidii.core.RegistroDatos
 import mx.edu.utpuebla.sidii.core.Semaforo
@@ -51,6 +57,11 @@ fun PantallaGraficas(contenedor: Contenedor) {
     var desdeCache by remember { mutableStateOf(false) }
     var tipo by rememberSaveable { mutableStateOf("actividad") }
     var periodo by rememberSaveable { mutableStateOf(-1) } // -1 = todos
+    var reporte by remember { mutableStateOf<File?>(null) }
+    var aviso by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var exportando by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val alcance = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -105,6 +116,26 @@ fun PantallaGraficas(contenedor: Contenedor) {
         val maximo = barras.maxOfOrNull { maxOf(it.programado, it.realizado) }?.takeIf { it > 0 } ?: 1.0
 
         Spacer(Modifier.height(8.dp))
+        Button(enabled = !exportando, onClick = {
+            exportando = true; aviso = null; reporte = null
+            alcance.launch {
+                runCatching {
+                    val filtro = "${Catalogo.nombreTipo(tipo)} · ${if (periodo == -1) "Todos los periodos" else Periodos.NOMBRES[periodo]}"
+                    GeneradorPdf.reporteGraficas(
+                        context, filtro,
+                        conteo = (Semaforo.NIVELES + Semaforo.SIN_META).map { n -> n to evaluados.count { it.second.clave == n.clave } },
+                        atencion = atencion.map { (r, n) -> r.indicador.orEmpty().ifBlank { "Sin nombre" } to n },
+                        barras = barras.map { GeneradorPdf.BarraReporte(it.nombre, it.programado, it.realizado) },
+                    )
+                }.onSuccess { reporte = it; aviso = "Reporte listo." to false }
+                    .onFailure { aviso = "No se pudo generar el reporte: ${it.message}" to true }
+                exportando = false
+            }
+        }) { Text(if (exportando) "Generando…" else "Exportar PDF") }
+        aviso?.let { Mensaje(it.first, esError = it.second) }
+        reporte?.let { AccionesPdf(it, "Reporte_Graficas_SIDII.pdf") { t, e -> aviso = t to e } }
+
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(12.dp).height(8.dp).background(Color(0xFFA1A1AA)))
             Text(" Programado   ", style = MaterialTheme.typography.labelSmall)
@@ -120,6 +151,7 @@ fun PantallaGraficas(contenedor: Contenedor) {
                 BarraHorizontal(barra.realizado / maximo, Color(nivel.hex), "${numero(barra.realizado)} · ${Semaforo.formatoPorcentaje(nivel)}")
             }
         }
+        Spacer(Modifier.height(88.dp)) // espacio para el botón "Ayuda"
     }
 }
 

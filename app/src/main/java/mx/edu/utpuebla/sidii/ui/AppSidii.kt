@@ -18,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -48,18 +49,29 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mx.edu.utpuebla.sidii.Contenedor
 import mx.edu.utpuebla.sidii.core.ApiException
+import mx.edu.utpuebla.sidii.core.DestinoAyuda
 import mx.edu.utpuebla.sidii.core.Sesion
 import mx.edu.utpuebla.sidii.core.SinConexionException
 
 /** Destino pedido desde una notificación: "alertas" o "edicion". */
 data class Destino(val vista: String, val alertaId: String?)
 
-enum class Seccion(val titulo: String, val icono: String) {
+enum class Seccion(val titulo: String, val icono: String, val enBarra: Boolean = true) {
     CAPTURA("Cargar", "＋"),
     GESTION("Gestión", "☰"),
     GRAFICAS("Gráficas", "▥"),
     ALERTAS("Alertas", "🔔"),
     PERFIL("Perfil", "👤"),
+    EVIDENCIAS("Evidencias", "📄", enBarra = false), // se abre desde la barra superior
+}
+
+private fun DestinoAyuda.aSeccion() = when (this) {
+    DestinoAyuda.PERFIL -> Seccion.PERFIL
+    DestinoAyuda.CAPTURA -> Seccion.CAPTURA
+    DestinoAyuda.GESTION -> Seccion.GESTION
+    DestinoAyuda.GRAFICAS -> Seccion.GRAFICAS
+    DestinoAyuda.EVIDENCIAS -> Seccion.EVIDENCIAS
+    DestinoAyuda.ALERTAS -> Seccion.ALERTAS
 }
 
 @Composable
@@ -159,6 +171,7 @@ fun PantallaPrincipal(contenedor: Contenedor, sesion: Sesion, destino: Destino?,
     var alertaResaltada by remember { mutableStateOf<String?>(null) }
     var pendientesAlertas by remember { mutableIntStateOf(0) }
     var hayCriticas by remember { mutableStateOf(false) }
+    var ayudaAbierta by rememberSaveable { mutableStateOf(false) }
     val colaPendiente by contenedor.repositorio.cola.pendientes.collectAsState()
     val misPendientes = colaPendiente.count { it.propietario == sesion.correo.trim().lowercase() }
 
@@ -189,12 +202,18 @@ fun PantallaPrincipal(contenedor: Contenedor, sesion: Sesion, destino: Destino?,
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
+                actions = {
+                    TextButton(onClick = { seccion = Seccion.EVIDENCIAS }) {
+                        Text("📄 PDF", color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                },
             )
         },
         bottomBar = {
             NavigationBar {
-                Seccion.entries.forEach { item ->
+                Seccion.entries.filter { it.enBarra }.forEach { item ->
                     NavigationBarItem(
                         selected = seccion == item,
                         onClick = { seccion = item },
@@ -213,6 +232,9 @@ fun PantallaPrincipal(contenedor: Contenedor, sesion: Sesion, destino: Destino?,
                     )
                 }
             }
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(onClick = { ayudaAbierta = true }, text = { Text("Ayuda") }, icon = { Text("?") })
         },
     ) { relleno ->
         Column(Modifier.padding(relleno).fillMaxSize(), verticalArrangement = Arrangement.Top) {
@@ -236,7 +258,11 @@ fun PantallaPrincipal(contenedor: Contenedor, sesion: Sesion, destino: Destino?,
                     pendientesAlertas = total; hayCriticas = criticas
                 })
                 Seccion.PERFIL -> PantallaPerfil(contenedor, sesion)
+                Seccion.EVIDENCIAS -> PantallaEvidencias(contenedor, sesion)
             }
         }
+    }
+    if (ayudaAbierta) {
+        PantallaAyuda(sesion.correo, alIr = { destino -> seccion = destino.aSeccion(); ayudaAbierta = false }, alCerrar = { ayudaAbierta = false })
     }
 }

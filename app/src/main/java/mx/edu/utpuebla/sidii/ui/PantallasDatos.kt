@@ -74,7 +74,7 @@ fun PantallaCaptura(contenedor: Contenedor) {
     var mensaje by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var guardando by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp)) {
         Text("Captura", style = MaterialTheme.typography.labelMedium)
         Text("Cargar datos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
@@ -154,7 +154,7 @@ fun PantallaGestion(contenedor: Contenedor, sesion: Sesion) {
             }
         }
         val visibles = evaluados.filter { filtro == null || it.second.global.clave == filtro }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
             if (visibles.isEmpty()) item { Text("No hay registros.", modifier = Modifier.padding(16.dp)) }
             items(visibles, key = { it.first.id }) { (registro, semaforo) ->
                 Tarjeta(colorLateral = Color(semaforo.global.hex)) {
