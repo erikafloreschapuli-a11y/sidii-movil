@@ -18,8 +18,6 @@ Aplicación nativa de **SIDII** (Sistema Integral de Información Institucional,
 | Bandeja de alertas: pendientes e historial, acciones y comentarios | ✅ |
 | Perfil: cambiar contraseña, registrar usuarios, gestionar roles y habilitar periodos | ✅ |
 | **Sin conexión:** consulta de datos guardados y cola de capturas, ediciones y eliminaciones que se envía sola al reconectar | ✅ |
-| Evidencias en PDF y preauditorías | ⏳ Siguiente fase |
-| Asistente de ayuda | ⏳ Siguiente fase |
 | Push instantáneo con FCM | ⏳ Opcional: requiere Firebase y una ruta nueva en `sidii-backend` |
 | **Evidencias en PDF** (botón 📄 PDF): membrete, metas con semáforo, firmas, PDFs adjuntos, vista previa, compartir y guardar; borrador guardado | ✅ |
 | **Exportar gráficas** a PDF | ✅ |
