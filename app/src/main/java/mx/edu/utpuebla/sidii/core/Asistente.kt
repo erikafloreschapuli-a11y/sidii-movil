@@ -116,7 +116,13 @@ object Asistente {
 }
 
 @Serializable
-data class MensajeAyuda(val deUsuario: Boolean, val texto: String, val destino: String? = null, val etiqueta: String? = null)
+data class MensajeAyuda(
+    val deUsuario: Boolean,
+    val texto: String,
+    val destino: String? = null,
+    val etiqueta: String? = null,
+    val origen: String? = null, // "ia" o "basica" en las respuestas del asistente
+)
 
 /** Historial del asistente guardado en el celular, separado por usuario (últimos 60 mensajes). */
 class HistorialAyuda(context: Context, usuario: String) {

@@ -263,6 +263,11 @@ fun PantallaPrincipal(contenedor: Contenedor, sesion: Sesion, destino: Destino?,
         }
     }
     if (ayudaAbierta) {
-        PantallaAyuda(sesion.correo, alIr = { destino -> seccion = destino.aSeccion(); ayudaAbierta = false }, alCerrar = { ayudaAbierta = false })
+        PantallaAyuda(
+            sesion.correo,
+            preguntarIA = { pregunta, previos -> contenedor.repositorio.preguntarIA(pregunta, previos) },
+            alIr = { destino -> seccion = destino.aSeccion(); ayudaAbierta = false },
+            alCerrar = { ayudaAbierta = false },
+        )
     }
 }

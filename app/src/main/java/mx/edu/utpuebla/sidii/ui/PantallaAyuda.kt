@@ -52,11 +52,17 @@ private val SUGERENCIAS = listOf("¿Cómo capturo datos?", "¿Qué periodo está
 
 /** Asistente de ayuda en una hoja inferior. `alIr` lleva a la pantalla sugerida. */
 @Composable
-fun PantallaAyuda(usuario: String, alIr: (DestinoAyuda) -> Unit, alCerrar: () -> Unit) {
+fun PantallaAyuda(
+    usuario: String,
+    preguntarIA: suspend (String, List<MensajeAyuda>) -> String,
+    alIr: (DestinoAyuda) -> Unit,
+    alCerrar: () -> Unit,
+) {
     val context = LocalContext.current
     val historial = remember(usuario) { HistorialAyuda(context, usuario) }
     val mensajes = remember { mutableStateListOf<MensajeAyuda>() }
     var pregunta by remember { mutableStateOf("") }
+    var pensando by remember { mutableStateOf(false) }
     val alcance = rememberCoroutineScope()
     val lista = rememberLazyListState()
     val hoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -67,14 +73,25 @@ fun PantallaAyuda(usuario: String, alIr: (DestinoAyuda) -> Unit, alCerrar: () ->
     }
     LaunchedEffect(mensajes.size) { if (mensajes.isNotEmpty()) lista.animateScrollToItem(mensajes.lastIndex) }
 
+    // Con internet responde la IA (a través del backend); si falla o no hay red, responden las reglas locales.
     fun preguntar(texto: String) {
-        val limpio = texto.trim().take(300)
-        if (limpio.isEmpty()) return
-        val respuesta = Asistente.responder(limpio)
+        val limpio = texto.trim().take(500)
+        if (limpio.isEmpty() || pensando) return
+        val previos = mensajes.toList()
         mensajes += MensajeAyuda(true, limpio)
-        mensajes += MensajeAyuda(false, respuesta.texto, respuesta.destino?.name, respuesta.etiquetaDestino)
         pregunta = ""
-        alcance.launch { historial.guardar(mensajes.toList()) }
+        pensando = true
+        alcance.launch {
+            val local = Asistente.responder(limpio)
+            val respuesta = try {
+                MensajeAyuda(false, preguntarIA(limpio, previos), local.destino?.name, local.etiquetaDestino, origen = "ia")
+            } catch (e: Exception) {
+                MensajeAyuda(false, local.texto, local.destino?.name, local.etiquetaDestino, origen = "basica")
+            }
+            mensajes += respuesta
+            pensando = false
+            historial.guardar(mensajes.toList())
+        }
     }
 
     ModalBottomSheet(onDismissRequest = alCerrar, sheetState = hoja) {
@@ -86,9 +103,13 @@ fun PantallaAyuda(usuario: String, alIr: (DestinoAyuda) -> Unit, alCerrar: () ->
                     alcance.launch { historial.borrar() }
                 }) { Text("Borrar") }
             }
-            Text("Funciona sin internet. Tus preguntas se guardan solo en este celular.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            Text(
+                "Con internet responde con IA (Groq) a través del servidor de SIDII; sin internet da respuestas básicas. No escribas contraseñas ni datos personales.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary,
+            )
             LazyColumn(state = lista, modifier = Modifier.fillMaxWidth().height(380.dp).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(mensajes) { mensaje -> Burbuja(mensaje) { destino -> alIr(destino) } }
+                if (pensando) item { Text("Pensando…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp)) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SUGERENCIAS.forEach { AssistChip(onClick = { preguntar(it) }, label = { Text(it) }) }
@@ -100,7 +121,7 @@ fun PantallaAyuda(usuario: String, alIr: (DestinoAyuda) -> Unit, alCerrar: () ->
                     keyboardActions = KeyboardActions(onSend = { preguntar(pregunta) }),
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
-                Button(onClick = { preguntar(pregunta) }, enabled = pregunta.isNotBlank()) { Text("Enviar") }
+                Button(onClick = { preguntar(pregunta) }, enabled = pregunta.isNotBlank() && !pensando) { Text("Enviar") }
             }
         }
     }
@@ -117,6 +138,10 @@ private fun Burbuja(mensaje: MensajeAyuda, alIr: (DestinoAyuda) -> Unit) {
         ) {
             Column(Modifier.padding(12.dp)) {
                 Text(mensaje.texto, style = MaterialTheme.typography.bodyMedium)
+                when (mensaje.origen) {
+                    "ia" -> Text("Respuesta generada con IA · puede contener errores", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+                    "basica" -> Text("Respuesta básica (sin conexión con la IA)", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+                }
                 val destino = mensaje.destino?.let { nombre -> DestinoAyuda.entries.firstOrNull { it.name == nombre } }
                 if (destino != null) {
                     TextButton(onClick = { alIr(destino) }) { Text(mensaje.etiqueta ?: "Abrir") }

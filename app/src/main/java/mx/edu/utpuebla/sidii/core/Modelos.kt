@@ -130,3 +130,29 @@ data class ResumenAlertas(val total: Int = 0, val porSeveridad: Map<String, Int>
 /** Respuesta de inicio de sesión (/login devuelve `nombre`; /register devuelve `name`). */
 @Serializable
 data class RespuestaSesion(val token: String, val role: String, val nombre: String? = null, val name: String? = null)
+
+// ---------------------------------------------------------------- Preauditoría con IA
+
+@Serializable
+data class HallazgoIA(
+    val categoria: String = "",
+    val gravedad: String = "Informativa",
+    val titulo: String = "",
+    val detalle: String = "",
+    val fuente: String = "otro",
+    val cita: String = "",
+)
+
+@Serializable
+data class ResultadoIA(
+    val nivelRelacion: String = "No determinada",
+    val resumen: String = "",
+    val hallazgos: List<HallazgoIA> = emptyList(),
+    val recomendaciones: List<String> = emptyList(),
+    val limitaciones: List<String> = emptyList(),
+    val modelo: String = "",
+    val aviso: String = "",
+)
+
+@Serializable
+data class PreauditoriaIA(val id: String, val actividad: String = "", val archivo: String = "", val fecha: String? = null, val resultado: ResultadoIA)

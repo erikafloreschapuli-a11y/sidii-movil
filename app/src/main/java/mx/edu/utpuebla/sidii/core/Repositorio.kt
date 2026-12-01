@@ -195,4 +195,26 @@ class Repositorio(
     suspend fun marcarLeida(id: String) { api.llamar("POST", "/alertas/$id/leida") }
 
     suspend fun marcarTodasLeidas() { api.llamar("POST", "/alertas/leidas") }
+
+    // ---------------------------------------------------------------- IA (Groq, siempre a través del backend)
+
+    /** Pregunta al asistente con IA. Lanza SinConexionException o ApiException (503 si la IA no está configurada). */
+    suspend fun preguntarIA(pregunta: String, historial: List<MensajeAyuda>): String {
+        val respuesta = api.llamar("POST", "/ayuda/preguntar", buildJsonObject {
+            put("pregunta", pregunta)
+            put("historial", kotlinx.serialization.json.buildJsonArray {
+                historial.takeLast(6).forEach { m ->
+                    add(buildJsonObject { put("rol", if (m.deUsuario) "usuario" else "asistente"); put("texto", m.texto.take(600)) })
+                }
+            })
+        }, lento = true)
+        return texto(respuesta, "respuesta")?.trim()?.ifBlank { null } ?: throw ApiException(502, "La IA no respondió.")
+    }
+
+    /** Envía el PDF de evidencias y los datos de la actividad para la preauditoría con IA. */
+    suspend fun preauditoria(pdf: java.io.File, datosActividad: JsonObject): PreauditoriaIA =
+        json.decodeFromJsonElement(
+            PreauditoriaIA.serializer(),
+            api.subirArchivo("/auditorias/preauditorias", "documento", pdf, "application/pdf", mapOf("datosActividad" to datosActividad.toString())),
+        )
 }

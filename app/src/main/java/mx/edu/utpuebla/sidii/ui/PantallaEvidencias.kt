@@ -46,7 +46,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import mx.edu.utpuebla.sidii.Contenedor
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import mx.edu.utpuebla.sidii.core.Catalogo
+import mx.edu.utpuebla.sidii.core.Periodos
+import mx.edu.utpuebla.sidii.core.Semaforo
 import mx.edu.utpuebla.sidii.core.DatosEvidencia
 import mx.edu.utpuebla.sidii.core.GeneradorPdf
 import mx.edu.utpuebla.sidii.core.RegistroDatos
@@ -218,6 +225,7 @@ fun PantallaEvidencias(contenedor: Contenedor, sesion: Sesion) {
         }
         resultado?.let { archivo ->
             AccionesPdf(archivo, "Evidencia_Unificada.pdf") { texto, esError -> mensaje = texto to esError }
+            SeccionPreauditoria(contenedor, archivo) { datosParaIA(actual, registros.firstOrNull { it.id == actual.registroId }) }
             Text("Vista previa (${paginas.size} página${if (paginas.size == 1) "" else "s"})", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
             paginas.forEach { pagina ->
                 Image(pagina.asImageBitmap(), contentDescription = "Página del PDF", contentScale = ContentScale.FillWidth,
@@ -226,6 +234,45 @@ fun PantallaEvidencias(contenedor: Contenedor, sesion: Sesion) {
         }
         Spacer(Modifier.height(88.dp)) // espacio para el botón "Ayuda"
     }
+}
+
+/** Datos capturados que la IA compara con el texto del PDF (sin imágenes ni datos de contacto). */
+private fun datosParaIA(b: BorradorEvidencia, registro: RegistroDatos?): JsonObject = buildJsonObject {
+    put("titulo", b.titulo)
+    put("programaPresupuestario", listOf(b.clavePP, b.nombrePP).filter { it.isNotBlank() }.joinToString(" · "))
+    put("unidadResponsable", b.unidad)
+    put("universidad", b.universidad)
+    if (registro != null) {
+        put("tipo", Catalogo.nombreTipo(registro.tipo))
+        registro.subtipo?.let { put("subtipo", it) }
+        put("indicador", registro.indicador.orEmpty())
+        put("resumenNarrativo", registro.resumen.orEmpty())
+        val porIndice = registro.periodos.mapIndexed { i, p -> Periodos.indice(p.nombre, i) to p }.toMap()
+        var prog = 0.0
+        var real = 0.0
+        put("metas", buildJsonArray {
+            Periodos.NOMBRES.forEachIndexed { i, nombre ->
+                val p = porIndice[i]
+                val pr = p?.programado ?: 0.0
+                val re = p?.realizado ?: 0.0
+                prog += pr; real += re
+                add(buildJsonObject {
+                    put("periodo", nombre); put("programado", pr); put("realizado", re)
+                    put("semaforo", Semaforo.calcular(re, pr).let { "${it.nombre} ${Semaforo.formatoPorcentaje(it)}" })
+                })
+            }
+        })
+        put("total", buildJsonObject {
+            put("programado", prog); put("realizado", real)
+            put("semaforo", Semaforo.calcular(real, prog).let { "${it.nombre} ${Semaforo.formatoPorcentaje(it)}" })
+        })
+    }
+    put("justificacion", b.justificacion)
+    put("beneficios", buildJsonArray { b.descripcion.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(JsonPrimitive(it)) } })
+    put("evidencias", buildJsonArray { b.evidencias.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(JsonPrimitive(it)) } })
+    put("titular", buildJsonObject { put("nombre", b.titularNombre); put("puesto", b.titularPuesto) })
+    put("enlace", buildJsonObject { put("nombre", b.enlaceNombre); put("puesto", b.enlacePuesto) })
+    put("pdfsAdjuntos", b.adjuntos.size)
 }
 
 /** Botones Compartir y Guardar para un PDF generado. */
