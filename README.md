@@ -21,6 +21,10 @@ Aplicación nativa de **SIDII** (Sistema Integral de Información Institucional,
 | Evidencias en PDF y preauditorías | ⏳ Siguiente fase |
 | Asistente de ayuda | ⏳ Siguiente fase |
 | Push instantáneo con FCM | ⏳ Opcional: requiere Firebase y una ruta nueva en `sidii-backend` |
+| **Evidencias en PDF** (botón 📄 PDF): membrete, metas con semáforo, firmas, PDFs adjuntos, vista previa, compartir y guardar; borrador guardado | ✅ |
+| **Exportar gráficas** a PDF | ✅ |
+| **Asistente de ayuda con IA** (Groq a través del backend); sin internet responde por palabras clave | ✅ |
+| **Preauditoría con IA** del PDF de evidencias: hallazgos por gravedad con citas verificadas, recomendaciones y limitaciones (no valida firmas) | ✅ |
 
 **Cómo llegan las alertas sin FCM:** un trabajo de WorkManager revisa `GET /api/alertas` cada 15 minutos (el mínimo que permite Android) y al abrir la app. Muestra las alertas nuevas con sus botones. Al tocar un botón, `AccionAlertaReceiver` llama a `POST /api/alertas/{id}/accion` con la sesión guardada; si no hay red, reintenta solo.
 
