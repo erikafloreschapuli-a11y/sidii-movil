@@ -30,21 +30,19 @@ Aplicación nativa de **SIDII** (Sistema Integral de Información Institucional,
 
 - Android Studio (probado con la versión 2025.3, JDK 21 incluido).
 - Android SDK 37 (`compileSdk`). La app funciona desde **Android 8.0** (`minSdk 26`).
-- El backend `sidii-backend` corriendo: en tu computadora con `./gradlew run` (puerto 8080), o publicado en Render.
+- Internet: por defecto la app usa el backend publicado en Render (`https://sidii-backend.onrender.com/api`). No hace falta correr nada más.
 
 ## Cómo correrlo
 
-1. **Abre** la carpeta `SIDII` en Android Studio y espera a que termine la sincronización de Gradle.
-2. **Elige el backend** en `gradle.properties`:
-   ```properties
-   # Emulador con sidii-backend en tu computadora (./gradlew run)
-   sidiiApiDebug=http://10.0.2.2:8080/api
-   # Versión release: tu backend publicado
-   sidiiApiRelease=https://TU-SERVICIO.onrender.com/api
-   ```
-   - `10.0.2.2` es la dirección de tu computadora vista desde el emulador.
-   - En un celular conectado por USB, usa `adb reverse tcp:8080 tcp:8080` y `sidiiApiDebug=http://localhost:8080/api`.
-3. **Ejecuta** la app con ▶ (configuración `app`).
+1. **Descarga el proyecto** en Android Studio: **File → New → Project from Version Control**, pega `https://github.com/erikafloreschapuli-a11y/sidii-movil.git` y da clic en **Clone**.
+2. **Espera** a que termine la sincronización de Gradle (la primera vez descarga dependencias).
+3. **Ejecuta** la app con ▶ (configuración `app`) en un emulador o en un celular conectado. Usa el backend de Render.
+   - Si el backend estuvo inactivo, el primer inicio de sesión puede tardar unos 50 segundos.
+   - Las cuentas las crea un administrador desde **Perfil → Registrar usuario**.
+
+**Opcional: usar un backend en tu computadora** (repositorio `sidii-backend` con `./gradlew run`). Cambia `sidiiApiDebug` en `gradle.properties`:
+- Emulador: `http://10.0.2.2:8080/api` (`10.0.2.2` es tu computadora vista desde el emulador).
+- Celular por USB: `adb reverse tcp:8080 tcp:8080` y `http://localhost:8080/api`.
 
 Desde la terminal:
 
@@ -57,7 +55,7 @@ Desde la terminal:
 ```
 
 ```bash
-./gradlew assembleDebug -PsidiiApiDebug=http://10.0.2.2:5099/api
+./gradlew assembleDebug -PsidiiApiDebug=http://10.0.2.2:8080/api
 ```
 
 El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
