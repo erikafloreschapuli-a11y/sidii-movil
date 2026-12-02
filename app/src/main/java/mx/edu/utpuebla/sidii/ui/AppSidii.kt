@@ -52,6 +52,10 @@ import mx.edu.utpuebla.sidii.core.ApiException
 import mx.edu.utpuebla.sidii.core.DestinoAyuda
 import mx.edu.utpuebla.sidii.core.Sesion
 import mx.edu.utpuebla.sidii.core.SinConexionException
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
 
 /** Destino pedido desde una notificación: "alertas" o "edicion". */
 data class Destino(val vista: String, val alertaId: String?)
@@ -137,11 +141,14 @@ fun PantallaLogin(contenedor: Contenedor) {
                         alcance.launch {
                             try {
                                 // Al guardarse la sesión, el Contenedor programa alertas y sincronización.
+                                contenedor.pendienteHuella = correo.trim() to contrasena
                                 if (modoCrear) contenedor.repositorio.crearSuperAdmin(nombre, correo, contrasena)
                                 else contenedor.repositorio.iniciarSesion(correo, contrasena)
                             } catch (e: ApiException) {
+                                contenedor.pendienteHuella = null
                                 error = e.message
                             } catch (e: SinConexionException) {
+                                contenedor.pendienteHuella = null
                                 error = "Sin conexión con el servidor."
                             } finally {
                                 cargando = false
@@ -151,6 +158,35 @@ fun PantallaLogin(contenedor: Contenedor) {
                 ) {
                     if (cargando) CircularProgressIndicator(Modifier.height(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
                     else Text(if (modoCrear) "Crear cuenta" else "Ingresar")
+                }
+                val actividad = LocalContext.current as? FragmentActivity
+                if (!modoCrear && actividad != null && contenedor.huella.activa) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        enabled = !cargando,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        onClick = {
+                            error = null
+                            contenedor.huella.desbloquear(actividad, alTerminar = { c, clave ->
+                                cargando = true
+                                alcance.launch {
+                                    try {
+                                        contenedor.repositorio.iniciarSesion(c, clave)
+                                    } catch (e: ApiException) {
+                                        // La contraseña guardada ya no sirve (por ejemplo, se cambió desde otro dispositivo).
+                                        val vencida = e.status in 400..401
+                                        if (vencida) contenedor.huella.desactivar()
+                                        error = e.message + if (vencida) " Entra con tu contraseña para volver a activar la huella." else ""
+                                    } catch (e: SinConexionException) {
+                                        error = "Sin conexión con el servidor."
+                                    } finally {
+                                        cargando = false
+                                    }
+                                }
+                            }, alFallar = { mensaje -> if (mensaje != null) error = mensaje })
+                        },
+                    ) { Text("Entrar con huella") }
+                    contenedor.huella.correo?.let { Text("Cuenta: $it", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp)) }
                 }
                 if (existeSuperAdmin == false) {
                     TextButton(onClick = { modoCrear = !modoCrear; error = null }, modifier = Modifier.fillMaxWidth()) {
@@ -174,6 +210,19 @@ fun PantallaPrincipal(contenedor: Contenedor, sesion: Sesion, destino: Destino?,
     var ayudaAbierta by rememberSaveable { mutableStateOf(false) }
     val colaPendiente by contenedor.repositorio.cola.pendientes.collectAsState()
     val misPendientes = colaPendiente.count { it.propietario == sesion.correo.trim().lowercase() }
+
+    val actividad = LocalContext.current as? FragmentActivity
+    var ofrecerHuella by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var avisoHuella by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val pendiente = contenedor.pendienteHuella
+        contenedor.pendienteHuella = null
+        if (pendiente != null && actividad != null && contenedor.huella.disponible() && !contenedor.huella.activa &&
+            !contenedor.huella.yaSePregunto(pendiente.first)
+        ) {
+            ofrecerHuella = pendiente
+        }
+    }
 
     LaunchedEffect(destino) {
         if (destino != null) {
@@ -261,6 +310,24 @@ fun PantallaPrincipal(contenedor: Contenedor, sesion: Sesion, destino: Destino?,
                 Seccion.EVIDENCIAS -> PantallaEvidencias(contenedor, sesion)
             }
         }
+    }
+    ofrecerHuella?.let { (correo, clave) ->
+        AlertDialog(
+            onDismissRequest = { contenedor.huella.marcarPreguntado(correo); ofrecerHuella = null },
+            title = { Text("¿Activar inicio con huella?") },
+            text = { Text("La próxima vez podrás entrar a SIDII con tu huella, sin escribir la contraseña. Se guarda cifrada en este celular y solo se usa después de confirmar tu huella.") },
+            confirmButton = {
+                Button(onClick = {
+                    contenedor.huella.marcarPreguntado(correo)
+                    ofrecerHuella = null
+                    actividad?.let { contenedor.huella.activar(it, correo, clave) { error -> avisoHuella = error ?: "Inicio con huella activado." } }
+                }) { Text("Activar") }
+            },
+            dismissButton = { TextButton(onClick = { contenedor.huella.marcarPreguntado(correo); ofrecerHuella = null }) { Text("Ahora no") } },
+        )
+    }
+    avisoHuella?.let { texto ->
+        AlertDialog(onDismissRequest = { avisoHuella = null }, text = { Text(texto) }, confirmButton = { TextButton(onClick = { avisoHuella = null }) { Text("Aceptar") } })
     }
     if (ayudaAbierta) {
         PantallaAyuda(

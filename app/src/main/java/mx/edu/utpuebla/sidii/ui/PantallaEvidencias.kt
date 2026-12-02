@@ -121,6 +121,11 @@ fun PantallaEvidencias(contenedor: Contenedor, sesion: Sesion) {
     var mensaje by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var resultado by remember { mutableStateOf<File?>(null) }
     var paginas by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
+    // Firmas dibujadas: temporales (no se guardan en el borrador), como en el diseño del Producto 1.
+    var dibujadaTitular by remember { mutableStateOf<File?>(null) }
+    var dibujadaEnlace by remember { mutableStateOf<File?>(null) }
+    var dibujando by remember { mutableStateOf<String?>(null) }
+    val carpetaTemporal = remember { File(context.cacheDir, "firmas_temporales") }
 
     LaunchedEffect(sesion.correo) {
         borrador = almacen.leer()
@@ -178,12 +183,21 @@ fun PantallaEvidencias(contenedor: Contenedor, sesion: Sesion) {
         Campo("Evidencias (una por línea)", actual.evidencias, lineas = 3) { v -> cambiar { it.copy(evidencias = v) } }
 
         TituloSeccion("Firmas")
-        BloqueFirma("Titular", actual.titularNombre, actual.titularPuesto, almacen.firmaTitular, versionFirmas,
+        BloqueFirma("Titular", actual.titularNombre, actual.titularPuesto, almacen.firmaTitular, dibujadaTitular, versionFirmas,
             { v -> cambiar { it.copy(titularNombre = v) } }, { v -> cambiar { it.copy(titularPuesto = v) } },
-            alElegir = { elegirFirmaTitular.launch("image/*") }, alQuitar = { almacen.firmaTitular.delete(); versionFirmas++ })
-        BloqueFirma("Enlace", actual.enlaceNombre, actual.enlacePuesto, almacen.firmaEnlace, versionFirmas,
+            alElegir = { elegirFirmaTitular.launch("image/*") }, alDibujar = { dibujando = "Titular" },
+            alQuitar = { if (dibujadaTitular != null) { dibujadaTitular?.delete(); dibujadaTitular = null } else almacen.firmaTitular.delete(); versionFirmas++ })
+        BloqueFirma("Enlace", actual.enlaceNombre, actual.enlacePuesto, almacen.firmaEnlace, dibujadaEnlace, versionFirmas,
             { v -> cambiar { it.copy(enlaceNombre = v) } }, { v -> cambiar { it.copy(enlacePuesto = v) } },
-            alElegir = { elegirFirmaEnlace.launch("image/*") }, alQuitar = { almacen.firmaEnlace.delete(); versionFirmas++ })
+            alElegir = { elegirFirmaEnlace.launch("image/*") }, alDibujar = { dibujando = "Enlace" },
+            alQuitar = { if (dibujadaEnlace != null) { dibujadaEnlace?.delete(); dibujadaEnlace = null } else almacen.firmaEnlace.delete(); versionFirmas++ })
+        dibujando?.let { rol ->
+            DialogoFirmaDibujada(rol, File(carpetaTemporal, "firma_${rol.lowercase()}_${System.currentTimeMillis()}.png"), alCerrar = { dibujando = null }) { archivo ->
+                if (rol == "Titular") { dibujadaTitular?.delete(); dibujadaTitular = archivo } else { dibujadaEnlace?.delete(); dibujadaEnlace = archivo }
+                dibujando = null
+                versionFirmas++
+            }
+        }
 
         TituloSeccion("PDFs adjuntos (se agregan al final)")
         actual.adjuntos.forEach { nombre ->
@@ -206,9 +220,9 @@ fun PantallaEvidencias(contenedor: Contenedor, sesion: Sesion) {
                             titulo = actual.titulo, registro = registros.firstOrNull { it.id == actual.registroId },
                             justificacion = actual.justificacion, descripcion = actual.descripcion, evidencias = actual.evidencias,
                             titularNombre = actual.titularNombre, titularPuesto = actual.titularPuesto,
-                            titularFirma = almacen.firmaTitular.takeIf { it.exists() }?.let { Uri.fromFile(it) },
+                            titularFirma = (dibujadaTitular ?: almacen.firmaTitular.takeIf { it.exists() })?.let { Uri.fromFile(it) },
                             enlaceNombre = actual.enlaceNombre, enlacePuesto = actual.enlacePuesto,
-                            enlaceFirma = almacen.firmaEnlace.takeIf { it.exists() }?.let { Uri.fromFile(it) },
+                            enlaceFirma = (dibujadaEnlace ?: almacen.firmaEnlace.takeIf { it.exists() })?.let { Uri.fromFile(it) },
                             adjuntos = actual.adjuntos.map { Uri.fromFile(File(almacen.adjuntos, it)) },
                         )
                         val archivo = GeneradorPdf.evidencias(context, datos)
@@ -308,22 +322,26 @@ private fun Campo(etiqueta: String, valor: String, lineas: Int = 1, alCambiar: (
 
 @Composable
 private fun BloqueFirma(
-    rol: String, nombre: String, puesto: String, archivoFirma: File, version: Int,
-    alCambiarNombre: (String) -> Unit, alCambiarPuesto: (String) -> Unit, alElegir: () -> Unit, alQuitar: () -> Unit,
+    rol: String, nombre: String, puesto: String, archivoFirma: File, dibujada: File?, version: Int,
+    alCambiarNombre: (String) -> Unit, alCambiarPuesto: (String) -> Unit, alElegir: () -> Unit, alDibujar: () -> Unit, alQuitar: () -> Unit,
 ) {
     Text(rol, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
     Campo("Nombre", nombre, alCambiar = alCambiarNombre)
     Campo("Puesto", puesto, alCambiar = alCambiarPuesto)
-    val miniatura = remember(version, archivoFirma.path) {
-        archivoFirma.takeIf { it.exists() }?.let { f ->
-            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 4 })
+    val miniatura = remember(version, archivoFirma.path, dibujada?.path) {
+        (dibujada ?: archivoFirma.takeIf { it.exists() })?.let { f ->
+            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = if (dibujada != null) 1 else 4 })
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-        if (miniatura != null) {
+    if (miniatura != null) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Image(miniatura.asImageBitmap(), contentDescription = "Firma de $rol", modifier = Modifier.height(48.dp).padding(end = 8.dp))
+            if (dibujada != null) Text("Dibujada (temporal)  ", style = MaterialTheme.typography.labelSmall)
             TextButton(onClick = alQuitar) { Text("Quitar firma") }
         }
-        OutlinedButton(onClick = alElegir) { Text(if (miniatura == null) "Elegir firma (PNG/JPG)" else "Cambiar") }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+        OutlinedButton(onClick = alElegir) { Text(if (miniatura == null) "Elegir imagen" else "Cambiar imagen") }
+        OutlinedButton(onClick = alDibujar) { Text("Dibujar firma") }
     }
 }

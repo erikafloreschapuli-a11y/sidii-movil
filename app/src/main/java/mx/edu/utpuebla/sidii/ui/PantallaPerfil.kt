@@ -28,6 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -80,6 +82,38 @@ fun PantallaPerfil(contenedor: Contenedor, sesion: Sesion) {
             OutlinedButton(onClick = { dialogo = "contrasena" }) { Text("Cambiar contraseña") }
             Spacer(Modifier.padding(4.dp))
             if (sesion.esAdmin) OutlinedButton(onClick = { dialogo = "registrar" }) { Text("Registrar usuario") }
+        }
+
+        // Inicio con huella
+        val actividad = LocalContext.current as? FragmentActivity
+        var huellaActiva by remember { mutableStateOf(contenedor.huella.activa) }
+        if (contenedor.huella.disponible() && actividad != null) {
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Inicio con huella", fontWeight = FontWeight.SemiBold)
+                    Text(if (huellaActiva) "Activado para ${contenedor.huella.correo}" else "Desactivado", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = huellaActiva, onCheckedChange = { activar ->
+                    if (activar) dialogo = "huella" else { contenedor.huella.desactivar(); huellaActiva = false; mensaje = "Inicio con huella desactivado." to false }
+                })
+            }
+        }
+        if (dialogo == "huella" && actividad != null) {
+            DialogoConfirmarClave(alCerrar = { dialogo = null }) { clave ->
+                dialogo = null
+                alcance.launch {
+                    val correcta = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { contenedor.sesion.autenticarOffline(sesion.correo, clave) != null }
+                    if (!correcta) {
+                        mensaje = "La contraseña no es correcta." to true
+                    } else {
+                        contenedor.huella.activar(actividad, sesion.correo, clave) { error ->
+                            huellaActiva = contenedor.huella.activa
+                            mensaje = (error ?: "Inicio con huella activado.") to (error != null)
+                        }
+                    }
+                }
+            }
         }
 
         val pendientes = cola.count { it.propietario == sesion.correo.trim().lowercase() }
@@ -150,6 +184,7 @@ fun PantallaPerfil(contenedor: Contenedor, sesion: Sesion) {
                 try {
                     mensaje = contenedor.repositorio.cambiarContrasena(actual, nueva) to false
                     dialogo = null
+                    contenedor.huella.desactivar() // la contraseña guardada para la huella ya no sirve
                     contenedor.detenerTrabajos()
                     contenedor.repositorio.cerrarSesion() // igual que la PWA: hay que volver a entrar
                 } catch (e: Exception) {
@@ -201,6 +236,23 @@ private fun DialogoContrasena(alCerrar: () -> Unit, alConfirmar: (String, String
                 if (error == null) alConfirmar(actual, nueva)
             }) { Text("Guardar") }
         },
+        dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun DialogoConfirmarClave(alCerrar: () -> Unit, alConfirmar: (String) -> Unit) {
+    var clave by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        title = { Text("Activar inicio con huella") },
+        text = {
+            Column {
+                Text("Escribe tu contraseña para confirmar que eres tú.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(clave, { clave = it }, label = { Text("Contraseña") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+            }
+        },
+        confirmButton = { Button(enabled = clave.isNotBlank(), onClick = { alConfirmar(clave) }) { Text("Continuar") } },
         dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } },
     )
 }

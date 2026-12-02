@@ -2,7 +2,7 @@ package mx.edu.utpuebla.sidii
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
@@ -10,7 +10,7 @@ import mx.edu.utpuebla.sidii.ui.AppSidii
 import mx.edu.utpuebla.sidii.ui.Destino
 import mx.edu.utpuebla.sidii.ui.TemaSidii
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     /** Pantalla que pidió abrir una notificación (alertas o gestión de datos). */
     private val destino = mutableStateOf<Destino?>(null)
 

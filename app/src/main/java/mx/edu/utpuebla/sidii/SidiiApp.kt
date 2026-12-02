@@ -30,6 +30,9 @@ import java.util.concurrent.TimeUnit
 class Contenedor(private val context: Context) {
     val sesion = SesionStore(context)
     val api = ApiClient(BuildConfig.API_BASE_URL, token = { sesion.actual?.token }, alVencerSesion = { sesion.cerrar() })
+    val huella = mx.edu.utpuebla.sidii.core.HuellaStore(context)
+    /** Correo y contraseña del último inicio con contraseña, solo en memoria, para ofrecer activar la huella. */
+    var pendienteHuella: Pair<String, String>? = null
     val repositorio = Repositorio(api, sesion, CacheLocal(context), ColaOffline(context), programarSincronizacion = ::programarSincronizacion)
 
     private val conRed = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
